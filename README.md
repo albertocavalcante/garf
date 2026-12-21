@@ -318,6 +318,8 @@ tools-local/github.com/bazelbuild/bazel/releases/download/7.2.1/bazel_nojdk-7.2.
 | `REGISTRY_USER` | Cloudsmith username (required) |
 | `REGISTRY_PASSWORD` | Cloudsmith API key (required) |
 
+Registry and JFrog URLs supplied through CLI options or environment variables default to HTTPS when no scheme is specified. For an intentional HTTP endpoint, specify `http://` explicitly.
+
 ## Building From Source
 
 ```sh

@@ -224,9 +224,9 @@ func (r *CredentialsResolver) normalizeURL(url string) string {
 		return url
 	}
 
-	// Add scheme if missing
+	// Default to encrypted transport unless the operator explicitly selects HTTP.
 	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
-		return "http://" + url
+		return "https://" + url
 	}
 
 	return url
