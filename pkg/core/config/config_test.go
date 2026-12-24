@@ -123,3 +123,33 @@ func TestValidateConfig(t *testing.T) {
 		require.Error(t, cfg.Validate())
 	})
 }
+
+func TestResolveCredentialsTransportScheme(t *testing.T) {
+	for _, key := range []string{"REGISTRY_URL", "REGISTRY_USER", "REGISTRY_PASSWORD"} {
+		t.Setenv(key, "")
+	}
+
+	cases := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{"default HTTPS", "registry.example.com:8443/artifactory", "https://registry.example.com:8443/artifactory"},
+		{"explicit HTTPS", "https://registry.example.com/artifactory", "https://registry.example.com/artifactory"},
+		{"explicit HTTP", "http://registry.example.com/artifactory", "http://registry.example.com/artifactory"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			resolver := config.NewCredentialsResolver()
+			registry := &config.RegistryConfig{URL: tc.input, User: "user", Password: "test"}
+			creds, err := resolver.ResolveCredentials(registry, &config.JFrogConfig{})
+			require.NoError(t, err)
+			require.Equal(t, tc.want, creds.URL)
+
+			jfrog := &config.JFrogConfig{URL: tc.input, User: "user", Password: "test"}
+			creds, err = resolver.ResolveCredentials(&config.RegistryConfig{}, jfrog)
+			require.NoError(t, err)
+			require.Equal(t, tc.want, creds.URL)
+		})
+	}
+}
