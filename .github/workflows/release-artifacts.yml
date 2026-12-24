@@ -28,6 +28,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
+          persist-credentials: false
 
       - name: Setup Java
         uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
@@ -37,11 +38,13 @@ jobs:
 
       - name: Extract version from tag
         id: get_version
+        env:
+          INPUT_TAG_REF: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           # Enable command tracing for debugging
           set -x
           
-          TAG_REF="${{ github.event.inputs.tag || github.ref_name }}"
+          TAG_REF="${INPUT_TAG_REF}"
           VERSION=${TAG_REF#v}
           echo "VERSION=$VERSION" >> $GITHUB_ENV
           echo "version=$VERSION" >> $GITHUB_OUTPUT
@@ -186,6 +189,7 @@ jobs:
         id: upload
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_TAG_REF: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           # Enable command tracing for upload commands
           set -x
@@ -194,7 +198,7 @@ jobs:
           UPLOAD_START=$(date +%s)
           
           # Target tag for upload
-          TARGET_TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          TARGET_TAG="${INPUT_TAG_REF}"
           
           echo "::group::Uploading release artifacts"
           echo -e "\e[1;34m==>\e[0m \e[1mUploading artifacts to release \e[1;33m$TARGET_TAG\e[0m"
