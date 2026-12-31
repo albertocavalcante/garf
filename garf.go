@@ -49,7 +49,6 @@ import (
 	"github.com/albertocavalcante/garf/pkg/core"
 	"github.com/albertocavalcante/garf/pkg/destinations"
 	"github.com/albertocavalcante/garf/pkg/mirror"
-	"github.com/albertocavalcante/garf/pkg/processor"
 	"github.com/albertocavalcante/garf/pkg/sources"
 	"github.com/sirupsen/logrus"
 )
@@ -336,25 +335,15 @@ func (c *Client) executeMirrorOperation(ctx context.Context, request MirrorReque
 
 	results := c.mirror.Mirror(ctx, []*core.Artifact{artifact}, opts)
 
-	return c.processMirrorResults(ctx, request, results, opts)
+	return c.processMirrorResults(ctx, request, results)
 }
 
 // processMirrorResults processes the results from the mirror operation.
-func (c *Client) processMirrorResults(ctx context.Context, request MirrorRequest, results <-chan mirror.MirrorResult, opts *core.MirrorOptions) (*MirrorResult, error) {
+func (c *Client) processMirrorResults(ctx context.Context, request MirrorRequest, results <-chan mirror.MirrorResult) (*MirrorResult, error) {
 	select {
 	case result, ok := <-results:
 		if !ok {
 			return nil, fmt.Errorf("mirror operation completed without result")
-		}
-
-		if result.Error != nil {
-			return c.createMirrorResult(request, result.DestinationPath, result.Error), nil
-		}
-
-		if request.Unzip {
-			if err := processor.ProcessArtifact(ctx, c.logger, c.mirror, result.Artifact, opts); err != nil {
-				return c.createMirrorResult(request, result.DestinationPath, fmt.Errorf("failed to process artifact: %w", err)), nil
-			}
 		}
 
 		return c.createMirrorResult(request, result.DestinationPath, result.Error), nil
