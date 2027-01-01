@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -192,6 +193,11 @@ func (r *CredentialsResolver) resolveRegistryCredentials(config *RegistryConfig)
 	// Normalize URL
 	creds.URL = r.normalizeURL(creds.URL)
 
+	// No credentials come with this error: callers fill in missing ones and go on.
+	if err := r.checkHost(creds.URL); err != nil {
+		return nil, err
+	}
+
 	return creds, r.validateRegistryCredentials(creds)
 }
 
@@ -222,6 +228,11 @@ func (r *CredentialsResolver) resolveJFrogCredentials(config *JFrogConfig) (*Reg
 	// Normalize URL
 	creds.URL = r.normalizeURL(creds.URL)
 
+	// No credentials come with this error: callers fill in missing ones and go on.
+	if err := r.checkHost(creds.URL); err != nil {
+		return nil, err
+	}
+
 	return creds, r.validateJFrogCredentials(creds)
 }
 
@@ -250,12 +261,30 @@ func (r *CredentialsResolver) normalizeURL(url string) string {
 		return url
 	}
 
+	// A scheme is kept however it is written: "HTTPS://host" must not become a
+	// request to a host called "HTTPS".
+	if strings.Contains(url, "://") {
+		return url
+	}
+
 	// Add scheme if missing
 	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
 		return "http://" + url
 	}
 
 	return url
+}
+
+// checkHost rejects a mistyped scheme such as "https:/host", which the default
+// scheme would turn into a plain HTTP request to a host called "https".
+func (r *CredentialsResolver) checkHost(registryURL string) error {
+	parsed, err := url.Parse(registryURL)
+	if err == nil && (strings.EqualFold(parsed.Hostname(), "http") || strings.EqualFold(parsed.Hostname(), "https")) {
+		// The URL may hold a password, so the error does not quote it.
+		return errors.New("the registry URL has a mistyped scheme")
+	}
+
+	return nil
 }
 
 func (r *CredentialsResolver) validateRegistryCredentials(creds *RegistryCredentials) error {

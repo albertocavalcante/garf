@@ -25,6 +25,7 @@ go_test(
         "jfrog_source_strip_bug_test.go",
         "jfrog_test.go",
         "redirect_test.go",
+        "cloudsmith_url_test.go",
     ],
     embed = [":destinations"],
     deps = [

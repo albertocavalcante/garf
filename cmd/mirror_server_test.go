@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/albertocavalcante/garf/cmd"
+	"github.com/albertocavalcante/garf/pkg/testutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -136,4 +137,15 @@ func TestMirrorCmdKeepsEnvironmentPasswordOnItsAddress(t *testing.T) {
 	require.Error(t, err)
 	require.Empty(t, other.received())
 	require.Empty(t, configured.received())
+}
+
+// A default netrc entry must not revive a URL that was rejected. The dry run
+// keeps the test off the network should that happen.
+func TestMirrorCmdRejectsMistypedSchemeDespiteNetrc(t *testing.T) {
+	registry := newFakeRegistry(t)
+	t.Setenv("NETRC", testutil.CreateTemporaryNetrc(t, "default login netrc-user password invented\n"))
+
+	err := runMirrorCmd("-s", registry.URL+"/o/r/releases/download/v1/tool.bin", "-d", "tools-local",
+		"--jfrog-url", "https:/registry.example.test", "--dry-run")
+	require.ErrorContains(t, err, "mistyped scheme")
 }

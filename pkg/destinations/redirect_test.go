@@ -108,8 +108,8 @@ func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 	return f(req)
 }
 
-// The Cloudsmith upload address is fixed, so the only way to reach its redirect
-// handling is through the default transport. Not parallel for that reason.
+// Reaching the redirect handling of the default Cloudsmith upload address takes
+// the default transport. Not parallel for that reason.
 func TestCloudsmithUploadRedirectDoesNotCarryCredentials(t *testing.T) {
 	original := http.DefaultTransport
 
