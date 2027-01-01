@@ -3,6 +3,7 @@ package destinations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -16,6 +17,9 @@ import (
 )
 
 const (
+	// cloudsmithUploadURL is where uploads go when no URL is configured.
+	cloudsmithUploadURL = "https://upload.cloudsmith.io"
+
 	// cloudsmithTimeout is the default timeout for HTTP requests to Cloudsmith.
 	cloudsmithTimeout = 30 * time.Second
 )
@@ -88,7 +92,7 @@ func (d *CloudsmithDestination) Put(ctx context.Context, artifact *core.Artifact
 
 	owner, repo := parts[0], parts[1]
 
-	// For now, use the simplified approach of uploading directly to a fixed URL
+	// For now, use the simplified approach of uploading with a single PUT
 	// This would need to be adjusted based on actual Cloudsmith API documentation
 	packageURL, err := d.uploadArtifact(ctx, owner, repo, artifact, content, raw)
 	if err != nil {
@@ -103,16 +107,35 @@ func (d *CloudsmithDestination) Put(ctx context.Context, artifact *core.Artifact
 	return packageURL, nil
 }
 
-// uploadBaseURL is where uploads, and so the credentials, go. The configured URL
-// is honored, except that Cloudsmith's own API address stands for its public
-// upload host.
-func (d *CloudsmithDestination) uploadBaseURL() string {
-	configured, err := url.Parse(d.config.URL)
-	if d.config.URL == "" || err == nil && strings.EqualFold(configured.Host, "api.cloudsmith.io") {
-		return "https://upload.cloudsmith.io"
+// uploadURL is where an artifact, and with it the credentials, is sent: the
+// configured URL, except that Cloudsmith's API address stands for its public
+// upload host and Cloudsmith is never addressed over plain HTTP.
+func (d *CloudsmithDestination) uploadURL(owner, repo, name string) (string, error) {
+	configured := d.config.URL
+	if configured == "" {
+		configured = cloudsmithUploadURL
 	}
 
-	return strings.TrimSuffix(d.config.URL, "/")
+	// The URL may hold a password, so errors do not quote it.
+	base, err := url.Parse(configured)
+	if err != nil || base.Scheme != "http" && base.Scheme != "https" || base.Hostname() == "" ||
+		base.RawQuery != "" || base.Fragment != "" {
+		return "", errors.New("the Cloudsmith URL must be an http(s) URL with a host and no query or fragment")
+	}
+
+	host := strings.TrimSuffix(base.Hostname(), ".")
+
+	switch {
+	case strings.EqualFold(host, "api.cloudsmith.io"):
+		base, err = url.Parse(cloudsmithUploadURL)
+		if err != nil {
+			return "", err
+		}
+	case strings.HasSuffix(strings.ToLower(host), ".cloudsmith.io"):
+		base.Scheme = "https"
+	}
+
+	return base.JoinPath(url.PathEscape(owner), url.PathEscape(repo), url.PathEscape(name)).String(), nil
 }
 
 // uploadArtifact performs the upload using a simplified approach.
@@ -125,7 +148,10 @@ func (d *CloudsmithDestination) uploadArtifact(ctx context.Context, owner, repo 
 
 	// For raw packages, we'll use Cloudsmith's upload endpoint
 	// This is a simplified implementation that would need refinement based on actual API docs
-	uploadURL := fmt.Sprintf("%s/%s/%s/%s", d.uploadBaseURL(), owner, repo, artifact.Name)
+	uploadURL, err := d.uploadURL(owner, repo, artifact.Name)
+	if err != nil {
+		return "", err
+	}
 
 	// Create PUT request for file upload
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, uploadURL, strings.NewReader(string(contentBytes)))

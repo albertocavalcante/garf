@@ -18,7 +18,10 @@ go_library(
 go_test(
     name = "config_test",
     size = "small",
-    srcs = ["config_test.go"],
+    srcs = [
+        "config_test.go",
+        "scheme_test.go",
+    ],
     deps = [
         ":config",
         "@com_github_stretchr_testify//require",

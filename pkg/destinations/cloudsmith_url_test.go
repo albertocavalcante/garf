@@ -26,7 +26,11 @@ func TestCloudsmithUploadGoesToTheConfiguredURL(t *testing.T) {
 		return &http.Response{StatusCode: http.StatusCreated, Header: http.Header{}, Body: http.NoBody, Request: req}, nil
 	})
 
-	for _, configured := range []string{"", "https://api.cloudsmith.io", "https://upload.example.test/base/"} {
+	for i, configured := range []string{
+		"", "https://API.cloudsmith.io:443/v1", "http://upload.cloudsmith.io", "https://upload.example.test/base/",
+		// None of these names an address to send credentials to.
+		"https://", "ftp://upload.example.test", "upload.example.test", "https://upload.example.test?x=1",
+	} {
 		destination := destinations.NewCloudsmithDestination(destinations.CloudsmithConfig{
 			URL:      configured,
 			User:     "invented",
@@ -35,10 +39,11 @@ func TestCloudsmithUploadGoesToTheConfiguredURL(t *testing.T) {
 		}, logrus.New())
 
 		_, err := destination.Put(t.Context(), &core.Artifact{Name: "file"}, strings.NewReader("content"), true)
-		require.NoError(t, err)
+		require.Equal(t, i < 4, err == nil, configured)
 	}
 
 	require.Equal(t, []string{
+		"https://upload.cloudsmith.io/owner/repo/file",
 		"https://upload.cloudsmith.io/owner/repo/file",
 		"https://upload.cloudsmith.io/owner/repo/file",
 		"https://upload.example.test/base/owner/repo/file",

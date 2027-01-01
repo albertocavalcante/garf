@@ -250,6 +250,12 @@ func (r *CredentialsResolver) normalizeURL(url string) string {
 		return url
 	}
 
+	// A scheme is kept however it is written: "HTTPS://host" must not become a
+	// request to a host called "HTTPS".
+	if strings.Contains(url, "://") {
+		return url
+	}
+
 	// Add scheme if missing
 	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
 		return "http://" + url
