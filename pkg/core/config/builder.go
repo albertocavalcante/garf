@@ -162,7 +162,10 @@ func (r *CredentialsResolver) ResolveCredentials(registryConfig *RegistryConfig,
 
 func (r *CredentialsResolver) isRegistryConfigProvided(config *RegistryConfig) bool {
 	flagsSet := config.URL != "" || config.User != "" || config.Password != "" ||
-		config.PasswordFromStdin || config.Type != ""
+		config.PasswordFromStdin ||
+		// "jfrog" is the default of --registry-type, so on its own it must not
+		// hide the JFrog-specific flags and environment variables.
+		(config.Type != "" && config.Type != core.RegistryTypeJFrog)
 
 	envSet := r.registryViper.GetString("URL") != "" ||
 		r.registryViper.GetString("USER") != "" ||

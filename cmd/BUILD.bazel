@@ -26,6 +26,7 @@ go_test(
     size = "small",
     srcs = [
         "mirror_netrc_test.go",
+        "mirror_server_test.go",
         "mirror_test.go",
         "version_test.go",
     ],
