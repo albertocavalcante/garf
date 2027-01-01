@@ -98,7 +98,7 @@ func TestMirrorCmdJFrogCredentials(t *testing.T) {
 	}{
 		"environment":            {env: true},
 		"flags":                  {},
-		"explicit registry type": {env: true, args: []string{"--registry-type", "jfrog"}},
+		"explicit registry type": {env: true, args: []string{"--registry-type", "JFrog"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			registry := newFakeRegistry(t)
@@ -121,4 +121,19 @@ func TestMirrorCmdJFrogCredentials(t *testing.T) {
 			}}, registry.received())
 		})
 	}
+}
+
+func TestMirrorCmdKeepsEnvironmentPasswordOnItsAddress(t *testing.T) {
+	configured := newFakeRegistry(t)
+	other := newFakeRegistry(t)
+
+	t.Setenv("JFROG_URL", configured.URL)
+	t.Setenv("JFROG_USER", "jfrog-user")
+	t.Setenv("JFROG_PASSWORD", "jfrog-pass")
+
+	err := runMirrorCmd("-s", configured.URL+"/o/r/releases/download/v1/tool.bin", "-d", "tools-local",
+		"--jfrog-url", other.URL)
+	require.Error(t, err)
+	require.Empty(t, other.received())
+	require.Empty(t, configured.received())
 }
