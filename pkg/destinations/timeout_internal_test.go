@@ -39,3 +39,10 @@ func TestUploadTimeIsBoundedByTheContext(t *testing.T) {
 	_, err := destination.Put(ctx, artifact, bytes.NewReader([]byte("content")), false)
 	require.ErrorIs(t, err, context.DeadlineExceeded)
 }
+
+// The same for Cloudsmith, whose one client serves uploads and API calls.
+func TestCloudsmithClientHasNoTimeoutOfItsOwn(t *testing.T) {
+	destination, ok := NewCloudsmithDestination(CloudsmithConfig{}, logrus.New()).(*CloudsmithDestination)
+	require.True(t, ok)
+	require.Zero(t, destination.httpClient.Timeout)
+}

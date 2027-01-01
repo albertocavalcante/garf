@@ -46,6 +46,8 @@ type CloudsmithDestination struct {
 	config CloudsmithConfig
 	logger *logrus.Logger
 	client *cloudsmith.APIClient
+	// httpClient carries both the API calls and the uploads.
+	httpClient *http.Client
 }
 
 // NewCloudsmithDestination creates a new Cloudsmith destination.
@@ -60,7 +62,8 @@ func NewCloudsmithDestination(config CloudsmithConfig, logger *logrus.Logger) co
 		}
 	}
 
-	configuration.HTTPClient = newHTTPClient()
+	httpClient := newHTTPClient()
+	configuration.HTTPClient = httpClient
 
 	// Create API client
 	client := cloudsmith.NewAPIClient(configuration)
@@ -68,7 +71,8 @@ func NewCloudsmithDestination(config CloudsmithConfig, logger *logrus.Logger) co
 	return &CloudsmithDestination{
 		config: config,
 		logger: logger,
-		client: client,
+		client:     client,
+		httpClient: httpClient,
 	}
 }
 
@@ -173,10 +177,7 @@ func (d *CloudsmithDestination) uploadArtifact(ctx context.Context, owner, repo 
 		"artifact_name": artifact.Name,
 	}).Debug("Cloudsmith: Uploading artifact")
 
-	// Execute request using default HTTP client
-	client := newHTTPClient()
-
-	resp, err := client.Do(req)
+	resp, err := d.httpClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to upload artifact: %w", err)
 	}
