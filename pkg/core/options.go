@@ -29,6 +29,11 @@ type MirrorOptions struct {
 	// Unzip indicates if ZIP files should be extracted during mirroring
 	Unzip bool
 
+	// Source names the source registered with the mirror to download from.
+	// If empty, one of the registered sources is used, which is only
+	// predictable when there is a single source.
+	Source string
+
 	// Destination names the one destination registered with the mirror to upload to.
 	// If empty, every registered destination receives the artifact.
 	Destination string

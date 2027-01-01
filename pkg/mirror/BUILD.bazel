@@ -34,6 +34,7 @@ go_test(
         "//pkg/core",
         "//pkg/core/config",
         "//pkg/destinations",
+        "//pkg/sources",
         "@com_github_sirupsen_logrus//:logrus",
         "@com_github_stretchr_testify//assert",
         "@com_github_stretchr_testify//require",

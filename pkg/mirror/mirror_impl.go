@@ -154,10 +154,19 @@ func (m *DefaultMirror) getSourceAndDestinations(opts *core.MirrorOptions) (core
 
 	var source core.Source
 
-	for _, s := range m.sources {
-		source = s
+	if opts != nil && opts.Source != "" {
+		named, exists := m.sources[opts.Source]
+		if !exists {
+			return nil, nil, fmt.Errorf("source %s not found", opts.Source)
+		}
 
-		break
+		source = named
+	} else {
+		for _, s := range m.sources {
+			source = s
+
+			break
+		}
 	}
 
 	if opts != nil && opts.Destination != "" {

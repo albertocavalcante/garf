@@ -308,6 +308,7 @@ func (c *Client) executeMirrorOperation(
 
 	opts := &core.MirrorOptions{
 		Context:     ctx,
+		Source:      c.DetectSourceType(request.Source, request.SourcePathStrip),
 		Destination: destKey,
 		Raw:         request.Raw,
 		Concurrent:  c.Config.Concurrent,

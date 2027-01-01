@@ -37,7 +37,9 @@ func TestMirrorDestinationOption(t *testing.T) {
 	logger.SetOutput(io.Discard)
 
 	m := mirror.NewDefaultMirror(logger)
-	require.NoError(t, m.AddSource("generic", sources.NewGenericSource(logger)))
+	source := sources.NewGenericSource(logger)
+	t.Cleanup(func() { require.NoError(t, source.Close()) })
+	require.NoError(t, m.AddSource("generic", source))
 
 	for _, name := range []string{"staging", "prod"} {
 		require.NoError(t, m.AddDestination(name, destinations.NewJFrogDestination(destinations.JFrogConfig{
