@@ -2,8 +2,10 @@ package sources_test
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/albertocavalcante/garf/pkg/core"
@@ -147,6 +149,68 @@ func TestGitHubSourceGet(t *testing.T) {
 			require.NotNil(t, content)
 			tt.validate(t, source)
 		})
+	}
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+// TestGitHubSourceSendsTokenOnlyToGitHub records requests instead of sending them.
+func TestGitHubSourceSendsTokenOnlyToGitHub(t *testing.T) {
+	t.Setenv("GITHUB_TOKEN", "invented-token")
+
+	const withToken = "token invented-token"
+
+	for location, want := range map[string]string{
+		"https://github.com/o/r/releases/download/v1/a":     withToken,
+		"https://GitHub.com/o/r/releases/download/v1/a":     withToken,
+		"https://github.com:443/o/r/releases/download/v1/a": withToken,
+		"https://api.github.com/repos/o/r":                  withToken,
+		"http://github.com/o/r/releases/download/v1/a":      "",
+		"https://github.com:8443/o/r":                       "",
+		"https://127.0.0.1:8443/o/r":                        "",
+		"http://localhost/o/r":                              "",
+	} {
+		var sent []string
+
+		source := sources.NewGitHubSource(nil)
+		source.SetClient(&http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			sent = append(sent, req.Header.Get("Authorization"))
+
+			return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader("content"))}, nil
+		})})
+
+		content, err := source.Get(t.Context(), &core.Artifact{Name: "a", Location: location})
+		require.NoError(t, err, location)
+		require.NoError(t, content.Close())
+		require.Equal(t, []string{want}, sent, location)
+		require.NoError(t, source.Close())
+	}
+}
+
+// TestGitHubSourceRejectsLookAlikeHosts checks that nothing is sent to hosts
+// that only contain a GitHub or loopback name.
+func TestGitHubSourceRejectsLookAlikeHosts(t *testing.T) {
+	t.Setenv("GITHUB_TOKEN", "invented-token")
+
+	source := sources.NewGitHubSource(nil)
+	source.SetClient(&http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		t.Errorf("request sent to %s", req.URL.Host)
+
+		return nil, http.ErrHandlerTimeout
+	})})
+
+	for _, host := range []string{
+		"localhost.example.test",
+		"127.0.0.1.example.test",
+		"github.com.example.test",
+		"notgithub.com",
+	} {
+		_, err := source.Get(t.Context(), &core.Artifact{Name: "a", Location: "https://" + host + "/o/r"})
+		require.ErrorContains(t, err, "not a GitHub URL", host)
 	}
 }
 

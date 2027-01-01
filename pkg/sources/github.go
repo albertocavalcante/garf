@@ -37,7 +37,7 @@ func createGitHubRequest(ctx context.Context, location string) (*http.Request, e
 	}
 
 	// Add GitHub-specific authentication if available
-	if token := os.Getenv("GITHUB_TOKEN"); token != "" {
+	if token := os.Getenv("GITHUB_TOKEN"); token != "" && core.AcceptsGitHubToken(req.URL) {
 		req.Header.Set("Authorization", "token "+token)
 	}
 
