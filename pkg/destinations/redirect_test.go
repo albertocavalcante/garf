@@ -112,6 +112,7 @@ func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
 // handling is through the default transport. Not parallel for that reason.
 func TestCloudsmithUploadRedirectDoesNotCarryCredentials(t *testing.T) {
 	original := http.DefaultTransport
+
 	t.Cleanup(func() { http.DefaultTransport = original })
 
 	var received []string

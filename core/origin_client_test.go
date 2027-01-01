@@ -83,3 +83,22 @@ func TestJFrogClientRefusesPostRedirect(t *testing.T) {
 	require.Error(t, err)
 	require.Empty(t, elsewhere.received())
 }
+
+// The redirect policy covers the usual paths, and the SDK replaces it for some
+// requests, so the transport is checked on its own.
+func TestJFrogClientTransportCarriesNoCredentialsElsewhere(t *testing.T) {
+	client, _ := redirectingClient(t, http.StatusFound)
+
+	other := &recorder{}
+	server := httptest.NewServer(other)
+	t.Cleanup(server.Close)
+
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL, nil)
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "invented")
+
+	resp, err := client.Client().GetHttpClient().GetClient().Transport.RoundTrip(req)
+	require.NoError(t, err)
+	require.NoError(t, resp.Body.Close())
+	require.Equal(t, []string{""}, other.received())
+}
