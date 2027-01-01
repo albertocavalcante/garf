@@ -14,8 +14,8 @@ const maxRedirects = 10
 const schemeHTTPS = "https"
 
 // CheckRedirect is an http.Client.CheckRedirect policy that drops the
-// Authorization header once a redirect chain leaves the scheme, host and port the
-// credentials were meant for.
+// Authorization and Referer headers once a redirect chain leaves the scheme, host
+// and port the request was meant for.
 //
 // net/http on its own keeps the header on redirects to another port, from HTTPS
 // to HTTP and to subdomains.
@@ -35,6 +35,8 @@ func CheckRedirect(req *http.Request, via []*http.Request) error {
 
 	if !keep {
 		req.Header.Del("Authorization")
+		// net/http puts the previous URL here, query string and any token in it.
+		req.Header.Del("Referer")
 	}
 
 	return nil

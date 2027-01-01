@@ -196,7 +196,9 @@ func (c *JFrogClient) Put(ctx context.Context, url string, content io.Reader) er
 		return fmt.Errorf("failed to create request: %w", err)
 	}
 
-	resp, err := http.DefaultClient.Do(req)
+	client := &http.Client{CheckRedirect: core.CheckRedirect}
+
+	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("failed to execute request: %w", err)
 	}
