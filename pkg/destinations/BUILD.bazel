@@ -26,7 +26,7 @@ go_test(
         "jfrog_test.go",
         "redirect_test.go",
         "cloudsmith_url_test.go",
-        "timeout_test.go",
+        "timeout_internal_test.go",
     ],
     embed = [":destinations"],
     deps = [
