@@ -75,7 +75,7 @@ func TestClientMirrorUploadsOnlyToRequestedDestination(t *testing.T) {
 	server := newRecordingServer(t)
 	client := server.client(t)
 
-	var want []string
+	want := make([]string, 0, 3)
 
 	for _, step := range []struct{ file, repo string }{
 		{"a.bin", "staging"},

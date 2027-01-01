@@ -295,7 +295,11 @@ func (c *Client) createDestinationKey(request MirrorRequest) string {
 }
 
 // executeMirrorOperation performs the actual mirror operation.
-func (c *Client) executeMirrorOperation(ctx context.Context, request MirrorRequest, destKey string) (*MirrorResult, error) {
+func (c *Client) executeMirrorOperation(
+	ctx context.Context,
+	request MirrorRequest,
+	destKey string,
+) (*MirrorResult, error) {
 	artifact := &core.Artifact{
 		Name:     ExtractArtifactName(request.Source),
 		Location: request.Source,
