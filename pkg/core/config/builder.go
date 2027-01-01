@@ -245,17 +245,17 @@ func (r *CredentialsResolver) getStringValue(flag, env string) string {
 	return env
 }
 
-func (r *CredentialsResolver) normalizeURL(rawURL string) string {
-	if rawURL == "" {
-		return rawURL
+func (r *CredentialsResolver) normalizeURL(url string) string {
+	if url == "" {
+		return url
 	}
 
 	// Add scheme if missing
-	if !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
-		return "http://" + rawURL
+	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
+		return "http://" + url
 	}
 
-	return rawURL
+	return url
 }
 
 func (r *CredentialsResolver) validateRegistryCredentials(creds *RegistryCredentials) error {
