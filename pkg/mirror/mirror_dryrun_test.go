@@ -43,6 +43,7 @@ func TestDryRunModes(t *testing.T) {
 		}
 
 		downloads.Add(1)
+
 		_, _ = w.Write(archive.Bytes())
 	}))
 	t.Cleanup(server.Close)
