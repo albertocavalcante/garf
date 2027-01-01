@@ -193,8 +193,9 @@ func (r *CredentialsResolver) resolveRegistryCredentials(config *RegistryConfig)
 	// Normalize URL
 	creds.URL = r.normalizeURL(creds.URL)
 
+	// No credentials come with this error: callers fill in missing ones and go on.
 	if err := r.checkHost(creds.URL); err != nil {
-		return creds, err
+		return nil, err
 	}
 
 	return creds, r.validateRegistryCredentials(creds)
@@ -227,8 +228,9 @@ func (r *CredentialsResolver) resolveJFrogCredentials(config *JFrogConfig) (*Reg
 	// Normalize URL
 	creds.URL = r.normalizeURL(creds.URL)
 
+	// No credentials come with this error: callers fill in missing ones and go on.
 	if err := r.checkHost(creds.URL); err != nil {
-		return creds, err
+		return nil, err
 	}
 
 	return creds, r.validateJFrogCredentials(creds)
