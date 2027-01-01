@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -102,6 +103,18 @@ func (d *CloudsmithDestination) Put(ctx context.Context, artifact *core.Artifact
 	return packageURL, nil
 }
 
+// uploadBaseURL is where uploads, and so the credentials, go. The configured URL
+// is honored, except that Cloudsmith's own API address stands for its public
+// upload host.
+func (d *CloudsmithDestination) uploadBaseURL() string {
+	configured, err := url.Parse(d.config.URL)
+	if d.config.URL == "" || err == nil && strings.EqualFold(configured.Host, "api.cloudsmith.io") {
+		return "https://upload.cloudsmith.io"
+	}
+
+	return strings.TrimSuffix(d.config.URL, "/")
+}
+
 // uploadArtifact performs the upload using a simplified approach.
 func (d *CloudsmithDestination) uploadArtifact(ctx context.Context, owner, repo string, artifact *core.Artifact, content io.Reader, raw bool) (string, error) {
 	// Read content into buffer for upload
@@ -112,7 +125,7 @@ func (d *CloudsmithDestination) uploadArtifact(ctx context.Context, owner, repo 
 
 	// For raw packages, we'll use Cloudsmith's upload endpoint
 	// This is a simplified implementation that would need refinement based on actual API docs
-	uploadURL := fmt.Sprintf("https://upload.cloudsmith.io/%s/%s/%s", owner, repo, artifact.Name)
+	uploadURL := fmt.Sprintf("%s/%s/%s/%s", d.uploadBaseURL(), owner, repo, artifact.Name)
 
 	// Create PUT request for file upload
 	req, err := http.NewRequestWithContext(ctx, http.MethodPut, uploadURL, strings.NewReader(string(contentBytes)))
