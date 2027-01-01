@@ -21,7 +21,7 @@ func IsGitHubURL(urlStr string) (bool, error) {
 		return false, fmt.Errorf("failed to parse URL: %w", err)
 	}
 
-	host := strings.ToLower(parsedURL.Hostname())
+	host := dnsHostname(parsedURL)
 	if host == "127.0.0.1" || host == "localhost" {
 		return true, nil
 	}
@@ -34,17 +34,27 @@ func IsGitHubURL(urlStr string) (bool, error) {
 func AcceptsGitHubToken(u *url.URL) bool {
 	return u.Scheme == "https" &&
 		(u.Port() == "" || u.Port() == "443") &&
-		isGitHubHost(strings.ToLower(u.Hostname()))
+		isGitHubHost(dnsHostname(u))
 }
 
-// isGitHubHost reports whether the lowercase host name is github.com or one of
-// its subdomains. Only DNS name characters pass: the zone of an IPv6 address, as
-// in [2001:db8::1%25x.github.com], could otherwise end in ".github.com".
-func isGitHubHost(host string) bool {
-	if strings.Trim(host, "abcdefghijklmnopqrstuvwxyz0123456789-.") != "" {
-		return false
+// dnsHostname returns the host name of u in lowercase, or "" if it holds anything
+// but ASCII letters, digits, "-" and ".". The check comes before lowercasing:
+// strings.ToLower turns U+0130 into a plain "i", while a request would go to the
+// domain that the original spelling names. It also excludes the zone of an IPv6
+// address, as in [2001:db8::1%25x.github.com].
+func dnsHostname(u *url.URL) string {
+	host := u.Hostname()
+	for _, c := range []byte(host) {
+		letter := 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z'
+		if !letter && (c < '0' || c > '9') && c != '-' && c != '.' {
+			return ""
+		}
 	}
 
+	return strings.ToLower(host)
+}
+
+func isGitHubHost(host string) bool {
 	return host == GitHubHost || strings.HasSuffix(host, "."+GitHubHost)
 }
 

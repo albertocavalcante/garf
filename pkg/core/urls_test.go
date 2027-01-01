@@ -57,6 +57,9 @@ func TestAcceptsGitHubToken(t *testing.T) {
 		"https://[2001:db8::1%25x.github.com]/o":     false,
 		"https://[2001:db8::1%25x.github.com]:443/o": false,
 		"https://github.com@example.test/o":          false,
+		"https://g\u0130thub.com/o":                  false,
+		"https://x.g\u0130thub.com/o":                false,
+		"https://\u212A.github.com/o":                false,
 	} {
 		u, err := url.Parse(location)
 		require.NoError(t, err, location)
