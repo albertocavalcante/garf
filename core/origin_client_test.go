@@ -64,18 +64,12 @@ func TestJFrogClientRedirectedGetCarriesNoCredentials(t *testing.T) {
 	require.Equal(t, []string{""}, elsewhere.received())
 }
 
-func TestJFrogClientRedirectedPutCarriesNoCredentials(t *testing.T) {
-	// A 307 would not be followed, as the SDK's file body cannot be sent twice.
+func TestJFrogClientRefusesPutTurnedIntoGet(t *testing.T) {
 	client, elsewhere := redirectingClient(t, http.StatusFound)
 
-	// The outcome of the upload does not matter here, only what was sent.
-	_ = client.UploadGenericArtifact(&pkgcore.Artifact{Location: "repo/file"}, strings.NewReader("content"), nil)
-
-	require.NotEmpty(t, elsewhere.received())
-
-	for _, header := range elsewhere.received() {
-		require.Empty(t, header)
-	}
+	err := client.UploadGenericArtifact(&pkgcore.Artifact{Location: "repo/file"}, strings.NewReader("content"), nil)
+	require.Error(t, err)
+	require.Empty(t, elsewhere.received())
 }
 
 func TestJFrogClientRefusesPostRedirect(t *testing.T) {

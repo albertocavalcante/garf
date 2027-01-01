@@ -142,3 +142,27 @@ func TestCloudsmithUploadRedirectDoesNotCarryCredentials(t *testing.T) {
 	require.NotEmpty(t, received[0])
 	require.Empty(t, received[1])
 }
+
+// TestUploadRedirectedToGetFails checks that a 200 for the replayed GET is not
+// taken for a stored artifact.
+func TestUploadRedirectedToGetFails(t *testing.T) {
+	logger := logrus.New()
+	logger.SetOutput(io.Discard)
+
+	for _, status := range []int{http.StatusMovedPermanently, http.StatusFound, http.StatusSeeOther} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Method == http.MethodPut {
+				http.Redirect(w, r, "/login", status)
+			}
+		}))
+
+		destination := destinations.NewJFrogDestination(destinations.JFrogConfig{
+			URL: server.URL, User: "user", Password: "invented", DestPath: "repo",
+		}, logger)
+
+		_, err := destination.Put(t.Context(), &core.Artifact{Name: "tool", Location: "https://example.test/tool"},
+			bytes.NewReader([]byte("content")), false)
+		require.ErrorContains(t, err, "turns PUT into GET", status)
+		server.Close()
+	}
+}
