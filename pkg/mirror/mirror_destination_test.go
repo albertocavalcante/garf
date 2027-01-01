@@ -38,7 +38,9 @@ func TestMirrorDestinationOption(t *testing.T) {
 
 	m := mirror.NewDefaultMirror(logger)
 	source := sources.NewGenericSource(logger)
+
 	t.Cleanup(func() { require.NoError(t, source.Close()) })
+
 	require.NoError(t, m.AddSource("generic", source))
 
 	for _, name := range []string{"staging", "prod"} {

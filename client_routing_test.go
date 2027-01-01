@@ -156,7 +156,8 @@ func TestClientMirrorUsesSourceMatchingURL(t *testing.T) {
 		client.Config.Logger.AddHook(log)
 
 		// The recording server is on 127.0.0.1, which counts as GitHub.
-		for _, source := range []string{generic.URL + "/files/tool.bin", registry.URL + "/o/r/releases/download/v1/tool.bin"} {
+		sources := []string{generic.URL + "/files/tool.bin", registry.URL + "/o/r/releases/download/v1/tool.bin"}
+		for _, source := range sources {
 			result, err := client.Mirror(t.Context(), garf.MirrorRequest{Source: source, Destination: "repo"})
 			require.NoError(t, err)
 			require.NoError(t, result.Error)
