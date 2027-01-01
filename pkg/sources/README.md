@@ -11,7 +11,7 @@ The `GitHubSource` implements the `core.Source` interface for downloading artifa
 #### Features
 
 - Downloads artifacts from GitHub release URLs
-- Supports GitHub token authentication via `GITHUB_TOKEN` environment variable
+- Supports GitHub token authentication via `GITHUB_TOKEN` environment variable. The token is sent only over HTTPS to `github.com` and its subdomains
 - Validates GitHub URLs
 - Handles temporary file management for downloads
 - Provides proper cleanup of resources
