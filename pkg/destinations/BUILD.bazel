@@ -24,6 +24,7 @@ go_test(
         "jfrog_helpers_test.go",
         "jfrog_source_strip_bug_test.go",
         "jfrog_test.go",
+        "redirect_test.go",
     ],
     embed = [":destinations"],
     deps = [

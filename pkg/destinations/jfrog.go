@@ -395,7 +395,8 @@ func (d *JFrogDestination) GetConfig() JFrogConfig {
 func (d *JFrogDestination) getHTTPClient() *http.Client {
 	d.clientOnce.Do(func() {
 		d.httpClient = &http.Client{
-			Timeout: httpClientTimeout,
+			Timeout:       httpClientTimeout,
+			CheckRedirect: core.CheckRedirect,
 		}
 	})
 

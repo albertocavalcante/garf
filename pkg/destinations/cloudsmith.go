@@ -56,6 +56,8 @@ func NewCloudsmithDestination(config CloudsmithConfig, logger *logrus.Logger) co
 		}
 	}
 
+	configuration.HTTPClient = &http.Client{CheckRedirect: core.CheckRedirect}
+
 	// Create API client
 	client := cloudsmith.NewAPIClient(configuration)
 
@@ -129,7 +131,7 @@ func (d *CloudsmithDestination) uploadArtifact(ctx context.Context, owner, repo 
 	}).Debug("Cloudsmith: Uploading artifact")
 
 	// Execute request using default HTTP client
-	client := &http.Client{Timeout: cloudsmithTimeout}
+	client := &http.Client{Timeout: cloudsmithTimeout, CheckRedirect: core.CheckRedirect}
 
 	resp, err := client.Do(req)
 	if err != nil {
