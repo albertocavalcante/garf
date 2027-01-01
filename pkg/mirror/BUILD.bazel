@@ -25,6 +25,7 @@ go_test(
     srcs = [
         "mirror_checksum_test.go",
         "mirror_destination_test.go",
+        "mirror_dryrun_test.go",
         "mirror_impl_test.go",
         "mirror_process_test.go",
         "mirror_test.go",
