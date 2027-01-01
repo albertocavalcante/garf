@@ -13,15 +13,21 @@ const maxRedirects = 10
 
 const schemeHTTPS = "https"
 
-// CheckRedirect is an http.Client.CheckRedirect policy that drops the
-// Authorization and Referer headers once a redirect chain leaves the scheme, host
-// and port the request was meant for.
+// CheckRedirect is an http.Client.CheckRedirect policy that fails a redirect
+// which changes the method, and drops the Authorization and Referer headers once
+// a redirect chain leaves the scheme, host and port the request was meant for.
 //
 // net/http on its own keeps the header on redirects to another port, from HTTPS
 // to HTTP and to subdomains.
 func CheckRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= maxRedirects {
 		return fmt.Errorf("stopped after %d redirects", maxRedirects)
+	}
+
+	// net/http turns a PUT answered with 301, 302 or 303 into a GET without the
+	// body, whose success would then pass for the upload's.
+	if method := via[0].Method; req.Method != method {
+		return fmt.Errorf("refusing a redirect that turns %s into %s", method, req.Method)
 	}
 
 	origin := via[0].URL
