@@ -72,6 +72,9 @@ func (s *recordingServer) client(t *testing.T) *garf.Client {
 
 // TestClientMirrorUploadsOnlyToRequestedDestination reuses one client for two repositories.
 func TestClientMirrorUploadsOnlyToRequestedDestination(t *testing.T) {
+	// The loopback server counts as GitHub, so a real token must not reach it.
+	t.Setenv("GITHUB_TOKEN", "")
+
 	server := newRecordingServer(t)
 	client := server.client(t)
 
@@ -99,6 +102,9 @@ func TestClientMirrorUploadsOnlyToRequestedDestination(t *testing.T) {
 
 // TestClientMirrorConcurrentFirstUse checks that requests racing to create a destination all find it.
 func TestClientMirrorConcurrentFirstUse(t *testing.T) {
+	// The loopback server counts as GitHub, so a real token must not reach it.
+	t.Setenv("GITHUB_TOKEN", "")
+
 	server := newRecordingServer(t)
 	client := server.client(t)
 
