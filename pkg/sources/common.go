@@ -9,6 +9,7 @@ import (
 	"os"
 	"sync"
 
+	"github.com/albertocavalcante/garf/pkg/core"
 	"github.com/sirupsen/logrus"
 )
 
@@ -29,7 +30,7 @@ func NewHTTPSource(logger *logrus.Logger, prefix string) *HTTPSource {
 	}
 
 	return &HTTPSource{
-		client: &http.Client{},
+		client: &http.Client{CheckRedirect: core.CheckRedirect},
 		logger: logger,
 		prefix: prefix,
 	}

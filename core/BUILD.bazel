@@ -4,6 +4,7 @@ go_library(
     name = "core",
     srcs = [
         "jfrog_client.go",
+        "origin_client.go",
         "static_client.go",
         "unzip.go",
     ],
@@ -25,10 +26,12 @@ go_test(
     size = "small",
     srcs = [
         "jfrog_client_test.go",
+        "origin_client_test.go",
         "unzip_test.go",
     ],
     deps = [
         ":core",
+        "//pkg/core",
         "@com_github_stretchr_testify//require",
     ],
 )

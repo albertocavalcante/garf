@@ -45,8 +45,16 @@ func NewJFrogClient(jc *JFrogConfig) (*JFrogClient, error) {
 	rtDetails.SetUser(jc.User)
 	rtDetails.SetPassword(jc.Password)
 
+	httpClient, err := newOriginClient(jc.Url)
+	if err != nil {
+		return nil, err
+	}
+
 	// Build service configuration
-	serviceConfig, err := config.NewConfigBuilder().SetServiceDetails(rtDetails).Build()
+	serviceConfig, err := config.NewConfigBuilder().
+		SetServiceDetails(rtDetails).
+		SetHttpClient(httpClient).
+		Build()
 	if err != nil {
 		return nil, err
 	}
