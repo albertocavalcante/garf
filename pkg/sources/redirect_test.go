@@ -37,9 +37,10 @@ func TestSourceRedirectDoesNotPassTheURLInReferer(t *testing.T) {
 	var referers []string
 
 	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/final" {
-			referers = append(referers, r.Referer())
+		// The first hop is the one that would name the URL with the token.
+		referers = append(referers, r.Referer())
 
+		if r.URL.Path == "/final" {
 			return
 		}
 
@@ -58,5 +59,5 @@ func TestSourceRedirectDoesNotPassTheURLInReferer(t *testing.T) {
 	resp, err := sources.NewHTTPSource(nil, "test").DoRequest(req)
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())
-	require.Equal(t, []string{""}, referers)
+	require.Equal(t, []string{"", ""}, referers)
 }

@@ -35,6 +35,7 @@ func (t originTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if !core.SameOrigin(t.origin, req.URL) {
 		req = req.Clone(req.Context())
 		req.Header.Del("Authorization")
+		req.Header.Del("Referer")
 	}
 
 	resp, err := t.next.RoundTrip(req)

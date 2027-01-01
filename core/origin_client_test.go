@@ -14,8 +14,9 @@ import (
 
 // recorder remembers the Authorization headers a server received.
 type recorder struct {
-	mu      sync.Mutex
-	headers []string
+	mu       sync.Mutex
+	headers  []string
+	referers []string
 }
 
 func (r *recorder) ServeHTTP(w http.ResponseWriter, req *http.Request) {
@@ -23,6 +24,7 @@ func (r *recorder) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	defer r.mu.Unlock()
 
 	r.headers = append(r.headers, req.Header.Get("Authorization"))
+	r.referers = append(r.referers, req.Referer())
 
 	_, _ = w.Write([]byte(`{"version":"7.0.0"}`))
 }
@@ -96,9 +98,25 @@ func TestJFrogClientTransportCarriesNoCredentialsElsewhere(t *testing.T) {
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, server.URL, nil)
 	require.NoError(t, err)
 	req.Header.Set("Authorization", "invented")
+	req.Header.Set("Referer", "http://example.test/?token=invented")
 
 	resp, err := client.Client().GetHttpClient().GetClient().Transport.RoundTrip(req)
 	require.NoError(t, err)
 	require.NoError(t, resp.Body.Close())
 	require.Equal(t, []string{""}, other.received())
+	require.Equal(t, []string{""}, other.referers)
+}
+
+func TestJFrogClientPutDoesNotPassTheURLInReferer(t *testing.T) {
+	elsewhere := &recorder{}
+	target := httptest.NewServer(elsewhere)
+	t.Cleanup(target.Close)
+
+	origin := httptest.NewServer(http.RedirectHandler(target.URL, http.StatusTemporaryRedirect))
+	t.Cleanup(origin.Close)
+
+	client, err := core.NewJFrogClient(&core.JFrogConfig{Url: origin.URL + "/", User: "invented", Password: "invented"})
+	require.NoError(t, err)
+	require.NoError(t, client.Put(t.Context(), origin.URL+"/file?token=invented", strings.NewReader("content")))
+	require.Equal(t, []string{""}, elsewhere.referers)
 }
