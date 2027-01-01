@@ -17,6 +17,9 @@ import (
 )
 
 const (
+	schemeHTTP  = "http"
+	schemeHTTPS = "https"
+
 	// cloudsmithUploadURL is where uploads go when no URL is configured.
 	cloudsmithUploadURL = "https://upload.cloudsmith.io"
 
@@ -118,8 +121,7 @@ func (d *CloudsmithDestination) uploadURL(owner, repo, name string) (string, err
 
 	// The URL may hold a password, so errors do not quote it.
 	base, err := url.Parse(configured)
-	if err != nil || base.Scheme != "http" && base.Scheme != "https" || base.Hostname() == "" ||
-		base.RawQuery != "" || base.Fragment != "" {
+	if err != nil || !isWebAddress(base) {
 		return "", errors.New("the Cloudsmith URL must be an http(s) URL with a host and no query or fragment")
 	}
 
@@ -131,11 +133,17 @@ func (d *CloudsmithDestination) uploadURL(owner, repo, name string) (string, err
 		if err != nil {
 			return "", err
 		}
-	case strings.HasSuffix(strings.ToLower(host), ".cloudsmith.io"):
-		base.Scheme = "https"
+	case strings.EqualFold(host, "cloudsmith.io"), strings.HasSuffix(strings.ToLower(host), ".cloudsmith.io"):
+		base.Scheme = schemeHTTPS
 	}
 
 	return base.JoinPath(url.PathEscape(owner), url.PathEscape(repo), url.PathEscape(name)).String(), nil
+}
+
+// isWebAddress reports whether u is a plain http(s) address to upload under.
+func isWebAddress(u *url.URL) bool {
+	return (u.Scheme == schemeHTTP || u.Scheme == schemeHTTPS) && u.Hostname() != "" &&
+		u.RawQuery == "" && u.Fragment == ""
 }
 
 // uploadArtifact performs the upload using a simplified approach.
