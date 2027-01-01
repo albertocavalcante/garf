@@ -57,13 +57,6 @@ func (s *HTTPSource) EnsureTempDir() error {
 	return nil
 }
 
-func (s *HTTPSource) currentTempDir() string {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.tempDir
-}
-
 // DownloadToTempFile downloads the content from the response to a temporary file.
 func (s *HTTPSource) DownloadToTempFile(resp *http.Response) (io.ReadCloser, error) {
 	tempFile, err := os.CreateTemp(s.currentTempDir(), "download-*")
@@ -158,6 +151,13 @@ func (s *HTTPSource) SetClient(client *http.Client) {
 // GetLogger returns the logger instance.
 func (s *HTTPSource) GetLogger() *logrus.Logger {
 	return s.logger
+}
+
+func (s *HTTPSource) currentTempDir() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.tempDir
 }
 
 // cleanupReadCloser wraps an io.ReadCloser and performs cleanup when closed.
