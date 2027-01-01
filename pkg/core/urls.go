@@ -37,7 +37,14 @@ func AcceptsGitHubToken(u *url.URL) bool {
 		isGitHubHost(strings.ToLower(u.Hostname()))
 }
 
+// isGitHubHost reports whether the lowercase host name is github.com or one of
+// its subdomains. Only DNS name characters pass: the zone of an IPv6 address, as
+// in [2001:db8::1%25x.github.com], could otherwise end in ".github.com".
 func isGitHubHost(host string) bool {
+	if strings.Trim(host, "abcdefghijklmnopqrstuvwxyz0123456789-.") != "" {
+		return false
+	}
+
 	return host == GitHubHost || strings.HasSuffix(host, "."+GitHubHost)
 }
 

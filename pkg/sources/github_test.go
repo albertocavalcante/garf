@@ -204,6 +204,9 @@ func TestGitHubSourceRejectsLookAlikeHosts(t *testing.T) {
 	})})
 
 	for _, host := range []string{
+		"[2001:db8::1%25x.github.com]",
+		"[2001:db8::1%25x.github.com]:443",
+		"[::1%25.github.com]",
 		"localhost.example.test",
 		"127.0.0.1.example.test",
 		"github.com.example.test",
