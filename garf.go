@@ -246,7 +246,7 @@ func (c *Client) setupContextWithTimeout(ctx context.Context) (context.Context, 
 
 // setupMirrorSources ensures the appropriate source is available.
 func (c *Client) setupMirrorSources(request MirrorRequest) error {
-	sourceType := c.DetectSourceType(request.Source, request.SourcePathStrip)
+	sourceType := c.DetectSourceType(request.Source, "")
 	if err := c.EnsureSourceAvailable(sourceType); err != nil {
 		return fmt.Errorf("failed to setup source: %w", err)
 	}
@@ -308,7 +308,8 @@ func (c *Client) executeMirrorOperation(
 
 	opts := &core.MirrorOptions{
 		Context:     ctx,
-		Source:      c.DetectSourceType(request.Source, request.SourcePathStrip),
+		// Chosen by the URL that is fetched: stripping only shapes the destination path.
+		Source:      c.DetectSourceType(request.Source, ""),
 		Destination: destKey,
 		Raw:         request.Raw,
 		Concurrent:  c.Config.Concurrent,

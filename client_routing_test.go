@@ -207,3 +207,31 @@ func TestClientMirrorConcurrentFirstUse(t *testing.T) {
 
 	require.Len(t, server.uploads(), requests)
 }
+
+// SourcePathStrip shapes the destination path only, so it must not choose the source.
+func TestClientMirrorSourceIgnoresPathStrip(t *testing.T) {
+	t.Setenv("GITHUB_TOKEN", "")
+
+	generic := newIPv6Server(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "content")
+	})
+	registry := newRecordingServer(t)
+	client := registry.client(t)
+	log := &sourceLog{}
+	client.Config.Logger.AddHook(log)
+
+	for _, tc := range []struct{ source, strip string }{
+		// A generic URL that looks like a GitHub one once stripped.
+		{generic.URL + "/staging/github.com/o/r/tool.bin", strings.TrimPrefix(generic.URL, "http://") + "/staging/"},
+		// A GitHub URL that no longer looks like one once stripped.
+		{registry.URL + "/o/r/releases/download/v1/tool.bin", strings.TrimPrefix(registry.URL, "http://") + "/"},
+	} {
+		result, err := client.Mirror(t.Context(), garf.MirrorRequest{
+			Source: tc.source, Destination: "repo", SourcePathStrip: tc.strip,
+		})
+		require.NoError(t, err)
+		require.NoError(t, result.Error)
+	}
+
+	require.Equal(t, []string{"generic", "github"}, log.sources)
+}
