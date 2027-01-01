@@ -39,6 +39,7 @@ func TestPropertiesAreEncodedOnce(t *testing.T) {
 	require.NoError(t, err)
 
 	const want = "/artifactory/repo/example.test/dir/my%20tool;desc=a%20b%2Fc%3Bd;k%3B%3D=1%2B1%3D2%20100%25"
+
 	require.Equal(t, want, requestURI)
 	require.Equal(t, server.URL+want, uploaded)
 }
