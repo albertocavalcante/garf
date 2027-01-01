@@ -29,6 +29,10 @@ type MirrorOptions struct {
 	// Unzip indicates if ZIP files should be extracted during mirroring
 	Unzip bool
 
+	// Destination names the one destination registered with the mirror to upload to.
+	// If empty, every registered destination receives the artifact.
+	Destination string
+
 	// PreserveZipName indicates if the ZIP filename should be preserved when extracting,
 	// replacing the ZIP extension with the extracted file's extension
 	PreserveZipName bool

@@ -254,20 +254,33 @@ func (c *Client) setupMirrorSources(request MirrorRequest) error {
 	return nil
 }
 
-// setupMirrorDestination gets or creates the destination.
+// setupMirrorDestination gets or creates the destination and returns its name in the mirror.
+// The lock covers registration, so a concurrent request for the same destination
+// never sees it before the mirror does.
 func (c *Client) setupMirrorDestination(request MirrorRequest, logger *logrus.Entry) (string, error) {
 	destKey := c.createDestinationKey(request)
 
-	dest, exists, err := c.getOrCreateDestination(destKey, request, logger)
-	if err != nil {
-		return "", err
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if _, exists := c.destinations[destKey]; exists {
+		return destKey, nil
 	}
 
-	if !exists {
-		if err := c.registerDestination(destKey, dest, logger); err != nil {
-			return "", err
-		}
+	dest, err := c.createDestination(request.Destination, request.SourcePathStrip)
+	if err != nil {
+		logger.WithError(err).Error("Failed to create destination")
+
+		return "", fmt.Errorf("failed to create destination: %w", err)
 	}
+
+	if err := c.mirror.AddDestination(destKey, dest); err != nil {
+		logger.WithError(err).Error("Failed to register destination with mirror")
+
+		return "", fmt.Errorf("failed to add destination: %w", err)
+	}
+
+	c.destinations[destKey] = dest
 
 	return destKey, nil
 }
@@ -281,44 +294,8 @@ func (c *Client) createDestinationKey(request MirrorRequest) string {
 	return fmt.Sprintf("%s|strip:%s", request.Destination, request.SourcePathStrip)
 }
 
-// getOrCreateDestination safely gets or creates a destination.
-func (c *Client) getOrCreateDestination(destKey string, request MirrorRequest, logger *logrus.Entry) (core.Destination, bool, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	dest, exists := c.destinations[destKey]
-	if exists {
-		return dest, true, nil
-	}
-
-	newDest, err := c.createDestination(request.Destination, request.SourcePathStrip)
-	if err != nil {
-		logger.WithError(err).Error("Failed to create destination")
-
-		return nil, false, fmt.Errorf("failed to create destination: %w", err)
-	}
-
-	c.destinations[destKey] = newDest
-
-	return newDest, false, nil
-}
-
-// registerDestination registers a new destination with the mirror.
-func (c *Client) registerDestination(destKey string, dest core.Destination, logger *logrus.Entry) error {
-	if err := c.mirror.AddDestination(destKey, dest); err != nil {
-		c.mu.Lock()
-		delete(c.destinations, destKey)
-		c.mu.Unlock()
-		logger.WithError(err).Error("Failed to register destination with mirror")
-
-		return fmt.Errorf("failed to add destination: %w", err)
-	}
-
-	return nil
-}
-
 // executeMirrorOperation performs the actual mirror operation.
-func (c *Client) executeMirrorOperation(ctx context.Context, request MirrorRequest, _ string) (*MirrorResult, error) {
+func (c *Client) executeMirrorOperation(ctx context.Context, request MirrorRequest, destKey string) (*MirrorResult, error) {
 	artifact := &core.Artifact{
 		Name:     ExtractArtifactName(request.Source),
 		Location: request.Source,
@@ -326,12 +303,13 @@ func (c *Client) executeMirrorOperation(ctx context.Context, request MirrorReque
 	}
 
 	opts := &core.MirrorOptions{
-		Context:    ctx,
-		Raw:        request.Raw,
-		Concurrent: c.Config.Concurrent,
-		DryRun:     request.DryRun,
-		DryRunMode: request.DryRunMode,
-		Unzip:      request.Unzip,
+		Context:     ctx,
+		Destination: destKey,
+		Raw:         request.Raw,
+		Concurrent:  c.Config.Concurrent,
+		DryRun:      request.DryRun,
+		DryRunMode:  request.DryRunMode,
+		Unzip:       request.Unzip,
 	}
 
 	results := c.mirror.Mirror(ctx, []*core.Artifact{artifact}, opts)
