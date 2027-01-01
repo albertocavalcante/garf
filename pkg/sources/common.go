@@ -7,16 +7,19 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"sync"
 
 	"github.com/sirupsen/logrus"
 )
 
 // HTTPSource provides common functionality for HTTP-based sources.
 type HTTPSource struct {
-	client  *http.Client
-	logger  *logrus.Logger
+	client *http.Client
+	logger *logrus.Logger
+	prefix string // Used for temp directory naming (e.g., "github", "generic")
+
+	mu      sync.Mutex // Protects tempDir; one source serves concurrent downloads.
 	tempDir string
-	prefix  string // Used for temp directory naming (e.g., "github", "generic")
 }
 
 // NewHTTPSource creates a new HTTPSource instance.
@@ -34,6 +37,9 @@ func NewHTTPSource(logger *logrus.Logger, prefix string) *HTTPSource {
 
 // EnsureTempDir ensures that a temporary directory exists for downloads.
 func (s *HTTPSource) EnsureTempDir() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	if s.tempDir != "" {
 		s.logger.WithField("temp_dir", s.tempDir).Debug("Using existing temporary directory")
 
@@ -51,9 +57,16 @@ func (s *HTTPSource) EnsureTempDir() error {
 	return nil
 }
 
+func (s *HTTPSource) currentTempDir() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.tempDir
+}
+
 // DownloadToTempFile downloads the content from the response to a temporary file.
 func (s *HTTPSource) DownloadToTempFile(resp *http.Response) (io.ReadCloser, error) {
-	tempFile, err := os.CreateTemp(s.tempDir, "download-*")
+	tempFile, err := os.CreateTemp(s.currentTempDir(), "download-*")
 	if err != nil {
 		return nil, fmt.Errorf("failed to create temporary file: %w", err)
 	}
@@ -123,6 +136,9 @@ func (s *HTTPSource) DoRequest(req *http.Request) (*http.Response, error) {
 
 // Close cleans up any temporary resources.
 func (s *HTTPSource) Close() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
 	if s.tempDir != "" {
 		if err := os.RemoveAll(s.tempDir); err != nil {
 			return fmt.Errorf("failed to clean up temporary directory: %w", err)
