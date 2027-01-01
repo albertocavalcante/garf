@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
@@ -99,4 +100,44 @@ func TestRedirectDoesNotCarryCredentials(t *testing.T) {
 		require.NoError(t, err)
 		requireCredentialsStayed(t, received)
 	})
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+// The Cloudsmith upload address is fixed, so the only way to reach its redirect
+// handling is through the default transport. Not parallel for that reason.
+func TestCloudsmithUploadRedirectDoesNotCarryCredentials(t *testing.T) {
+	original := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = original })
+
+	var received []string
+
+	http.DefaultTransport = roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		received = append(received, req.Header.Get("Authorization"))
+		resp := &http.Response{StatusCode: http.StatusCreated, Header: http.Header{}, Body: http.NoBody, Request: req}
+
+		if len(received) == 1 {
+			resp.StatusCode = http.StatusTemporaryRedirect
+			// net/http on its own would keep the header for a subdomain.
+			resp.Header.Set("Location", "https://cdn.upload.cloudsmith.io/elsewhere")
+		}
+
+		return resp, nil
+	})
+
+	destination := destinations.NewCloudsmithDestination(destinations.CloudsmithConfig{
+		User:     "invented",
+		Password: "invented",
+		DestPath: "owner/repo",
+	}, logrus.New())
+
+	_, err := destination.Put(t.Context(), &core.Artifact{Name: "file"}, strings.NewReader("content"), true)
+	require.NoError(t, err)
+	require.Len(t, received, 2)
+	require.NotEmpty(t, received[0])
+	require.Empty(t, received[1])
 }

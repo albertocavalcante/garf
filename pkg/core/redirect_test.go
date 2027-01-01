@@ -17,13 +17,14 @@ func TestCheckRedirect(t *testing.T) {
 	}{
 		"same origin":         {[]string{origin, "https://registry.example.test/b"}, true},
 		"explicit port":       {[]string{origin, "https://REGISTRY.example.test:443/b"}, true},
-		"upgrade to HTTPS":    {[]string{"http://registry.example.test/a", origin}, true},
+		"upgrade to HTTPS":    {[]string{"http://registry.example.test/a", origin}, false},
 		"downgrade to HTTP":   {[]string{origin, "http://registry.example.test/b"}, false},
 		"downgrade, port 443": {[]string{origin, "http://registry.example.test:443/b"}, false},
 		"upgrade other port":  {[]string{"http://registry.example.test:8080/a", origin}, false},
 		"other port":          {[]string{origin, "https://registry.example.test:8443/b"}, false},
 		"subdomain":           {[]string{origin, "https://cdn.registry.example.test/b"}, false},
 		"look-alike":          {[]string{origin, "https://registry.example.test.invalid/b"}, false},
+		"Unicode fold":        {[]string{"https://k.example.test/a", "https://\u212a.example.test/b"}, false},
 		"via another host":    {[]string{origin, "https://other.example.test/b", origin}, false},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"unicode/utf8"
 )
 
 // maxRedirects is the limit of net/http's default redirect policy.
@@ -14,11 +15,10 @@ const schemeHTTPS = "https"
 
 // CheckRedirect is an http.Client.CheckRedirect policy that drops the
 // Authorization header once a redirect chain leaves the scheme, host and port the
-// credentials were meant for. Upgrading from HTTP to HTTPS on the default ports
-// of the same host keeps them.
+// credentials were meant for.
 //
-// net/http on its own also keeps the header on redirects to another port, from
-// HTTPS to HTTP and to subdomains.
+// net/http on its own keeps the header on redirects to another port, from HTTPS
+// to HTTP and to subdomains.
 func CheckRedirect(req *http.Request, via []*http.Request) error {
 	if len(via) >= maxRedirects {
 		return fmt.Errorf("stopped after %d redirects", maxRedirects)
@@ -28,9 +28,9 @@ func CheckRedirect(req *http.Request, via []*http.Request) error {
 
 	// Every hop counts: a server elsewhere must not choose what we then ask of
 	// the origin with our credentials.
-	keep := sameOrigin(origin, req.URL)
+	keep := SameOrigin(origin, req.URL)
 	for _, hop := range via[1:] {
-		keep = keep && sameOrigin(origin, hop.URL)
+		keep = keep && SameOrigin(origin, hop.URL)
 	}
 
 	if !keep {
@@ -40,18 +40,28 @@ func CheckRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
-// sameOrigin reports whether credentials for origin may be sent to next.
-func sameOrigin(origin, next *url.URL) bool {
-	if !strings.EqualFold(origin.Hostname(), next.Hostname()) {
-		return false
+// SameOrigin reports whether next has the scheme, host and port of origin, so
+// that credentials for origin may be sent to it.
+func SameOrigin(origin, next *url.URL) bool {
+	return origin.Scheme == next.Scheme &&
+		sameHost(origin.Hostname(), next.Hostname()) &&
+		effectivePort(origin) == effectivePort(next)
+}
+
+// sameHost compares host names, ignoring case only between ASCII names: Unicode
+// case folding would match different domains.
+func sameHost(a, b string) bool {
+	return a == b || isASCII(a) && isASCII(b) && strings.EqualFold(a, b)
+}
+
+func isASCII(s string) bool {
+	for i := range len(s) {
+		if s[i] >= utf8.RuneSelf {
+			return false
+		}
 	}
 
-	if origin.Scheme == next.Scheme {
-		return effectivePort(origin) == effectivePort(next)
-	}
-
-	return origin.Scheme == "http" && next.Scheme == schemeHTTPS &&
-		effectivePort(origin) == "80" && effectivePort(next) == "443"
+	return true
 }
 
 func effectivePort(u *url.URL) string {
