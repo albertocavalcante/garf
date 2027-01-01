@@ -10,6 +10,8 @@ import (
 // maxRedirects is the limit of net/http's default redirect policy.
 const maxRedirects = 10
 
+const schemeHTTPS = "https"
+
 // CheckRedirect is an http.Client.CheckRedirect policy that drops the
 // Authorization header once a redirect chain leaves the scheme, host and port the
 // credentials were meant for. Upgrading from HTTP to HTTPS on the default ports
@@ -48,7 +50,7 @@ func sameOrigin(origin, next *url.URL) bool {
 		return effectivePort(origin) == effectivePort(next)
 	}
 
-	return origin.Scheme == "http" && next.Scheme == "https" &&
+	return origin.Scheme == "http" && next.Scheme == schemeHTTPS &&
 		effectivePort(origin) == "80" && effectivePort(next) == "443"
 }
 
@@ -56,7 +58,7 @@ func effectivePort(u *url.URL) string {
 	switch {
 	case u.Port() != "":
 		return u.Port()
-	case u.Scheme == "https":
+	case u.Scheme == schemeHTTPS:
 		return "443"
 	default:
 		return "80"

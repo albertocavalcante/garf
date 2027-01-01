@@ -28,6 +28,7 @@ func TestCheckRedirect(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			requests := make([]*http.Request, len(tc.chain))
+
 			for i, location := range tc.chain {
 				req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, location, nil)
 				require.NoError(t, err)

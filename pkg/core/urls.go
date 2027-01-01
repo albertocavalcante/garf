@@ -32,7 +32,7 @@ func IsGitHubURL(urlStr string) (bool, error) {
 // AcceptsGitHubToken reports whether a GitHub token may be sent to u: only over
 // HTTPS, on the default port, to github.com or one of its subdomains.
 func AcceptsGitHubToken(u *url.URL) bool {
-	return u.Scheme == "https" &&
+	return u.Scheme == schemeHTTPS &&
 		(u.Port() == "" || u.Port() == "443") &&
 		isGitHubHost(dnsHostname(u))
 }
