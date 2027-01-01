@@ -11,16 +11,10 @@ import (
 	"sort"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/albertocavalcante/garf/pkg/core"
 	"github.com/albertocavalcante/garf/pkg/urlprocessor"
 	"github.com/sirupsen/logrus"
-)
-
-const (
-	// httpClientTimeout is the default timeout for HTTP requests to JFrog Artifactory.
-	httpClientTimeout = 30 * time.Second
 )
 
 // JFrogConfig contains the configuration for connecting to JFrog Artifactory.
@@ -391,13 +385,17 @@ func (d *JFrogDestination) GetConfig() JFrogConfig {
 	return d.config
 }
 
+// newHTTPClient returns the client for requests to a registry. It sets no overall
+// timeout, which would also limit how long sending an artifact may take: the
+// request context bounds that, and http.DefaultTransport limits connect and TLS.
+func newHTTPClient() *http.Client {
+	return &http.Client{CheckRedirect: core.CheckRedirect}
+}
+
 // getHTTPClient returns the HTTP client, creating it lazily if needed.
 func (d *JFrogDestination) getHTTPClient() *http.Client {
 	d.clientOnce.Do(func() {
-		d.httpClient = &http.Client{
-			Timeout:       httpClientTimeout,
-			CheckRedirect: core.CheckRedirect,
-		}
+		d.httpClient = newHTTPClient()
 	})
 
 	return d.httpClient

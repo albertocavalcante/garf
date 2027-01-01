@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/albertocavalcante/garf/pkg/core"
 	cloudsmith "github.com/cloudsmith-io/cloudsmith-api-go"
@@ -22,9 +21,6 @@ const (
 
 	// cloudsmithUploadURL is where uploads go when no URL is configured.
 	cloudsmithUploadURL = "https://upload.cloudsmith.io"
-
-	// cloudsmithTimeout is the default timeout for HTTP requests to Cloudsmith.
-	cloudsmithTimeout = 30 * time.Second
 )
 
 // CloudsmithConfig holds the configuration for Cloudsmith destinations.
@@ -50,6 +46,8 @@ type CloudsmithDestination struct {
 	config CloudsmithConfig
 	logger *logrus.Logger
 	client *cloudsmith.APIClient
+	// httpClient carries both the API calls and the uploads.
+	httpClient *http.Client
 }
 
 // NewCloudsmithDestination creates a new Cloudsmith destination.
@@ -64,15 +62,17 @@ func NewCloudsmithDestination(config CloudsmithConfig, logger *logrus.Logger) co
 		}
 	}
 
-	configuration.HTTPClient = &http.Client{CheckRedirect: core.CheckRedirect}
+	httpClient := newHTTPClient()
+	configuration.HTTPClient = httpClient
 
 	// Create API client
 	client := cloudsmith.NewAPIClient(configuration)
 
 	return &CloudsmithDestination{
-		config: config,
-		logger: logger,
-		client: client,
+		config:     config,
+		logger:     logger,
+		client:     client,
+		httpClient: httpClient,
 	}
 }
 
@@ -177,10 +177,7 @@ func (d *CloudsmithDestination) uploadArtifact(ctx context.Context, owner, repo 
 		"artifact_name": artifact.Name,
 	}).Debug("Cloudsmith: Uploading artifact")
 
-	// Execute request using default HTTP client
-	client := &http.Client{Timeout: cloudsmithTimeout, CheckRedirect: core.CheckRedirect}
-
-	resp, err := client.Do(req)
+	resp, err := d.httpClient.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to upload artifact: %w", err)
 	}
