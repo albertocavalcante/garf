@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/albertocavalcante/garf/pkg/core"
@@ -162,7 +163,10 @@ func (r *CredentialsResolver) ResolveCredentials(registryConfig *RegistryConfig,
 
 func (r *CredentialsResolver) isRegistryConfigProvided(config *RegistryConfig) bool {
 	flagsSet := config.URL != "" || config.User != "" || config.Password != "" ||
-		config.PasswordFromStdin || config.Type != ""
+		config.PasswordFromStdin ||
+		// "jfrog" is the default of --registry-type, so on its own it must not
+		// hide the JFrog-specific flags and environment variables.
+		(config.Type != "" && !strings.EqualFold(config.Type, core.RegistryTypeJFrog))
 
 	envSet := r.registryViper.GetString("URL") != "" ||
 		r.registryViper.GetString("USER") != "" ||
@@ -192,9 +196,19 @@ func (r *CredentialsResolver) resolveRegistryCredentials(config *RegistryConfig)
 }
 
 func (r *CredentialsResolver) resolveJFrogCredentials(config *JFrogConfig) (*RegistryCredentials, error) {
+	envURL := r.jfrogViper.GetString("URL")
+	envUser := r.jfrogViper.GetString("USER")
+	envPassword := r.jfrogViper.GetString("PASSWORD")
+
+	// JFROG_USER and JFROG_PASSWORD belong to JFROG_URL: do not take them to
+	// another address named by --jfrog-url.
+	if config.URL != "" && envURL != "" && !r.sameOrigin(envURL, config.URL) {
+		envUser, envPassword = "", ""
+	}
+
 	creds := &RegistryCredentials{
-		URL:  r.getStringValue(config.URL, r.jfrogViper.GetString("URL")),
-		User: r.getStringValue(config.User, r.jfrogViper.GetString("USER")),
+		URL:  r.getStringValue(config.URL, envURL),
+		User: r.getStringValue(config.User, envUser),
 		Type: "jfrog",
 	}
 
@@ -202,13 +216,25 @@ func (r *CredentialsResolver) resolveJFrogCredentials(config *JFrogConfig) (*Reg
 		// This would need to be handled by the caller since it requires IO
 		creds.Password = config.Password // Will be set by caller
 	} else {
-		creds.Password = r.getStringValue(config.Password, r.jfrogViper.GetString("PASSWORD"))
+		creds.Password = r.getStringValue(config.Password, envPassword)
 	}
 
 	// Normalize URL
 	creds.URL = r.normalizeURL(creds.URL)
 
 	return creds, r.validateJFrogCredentials(creds)
+}
+
+// sameOrigin reports whether two registry URLs name the same scheme, host and port.
+func (r *CredentialsResolver) sameOrigin(a, b string) bool {
+	first, err := url.Parse(r.normalizeURL(a))
+	if err != nil {
+		return false
+	}
+
+	second, err := url.Parse(r.normalizeURL(b))
+
+	return err == nil && core.SameOrigin(first, second)
 }
 
 func (r *CredentialsResolver) getStringValue(flag, env string) string {
