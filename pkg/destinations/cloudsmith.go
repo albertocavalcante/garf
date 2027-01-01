@@ -69,8 +69,8 @@ func NewCloudsmithDestination(config CloudsmithConfig, logger *logrus.Logger) co
 	client := cloudsmith.NewAPIClient(configuration)
 
 	return &CloudsmithDestination{
-		config: config,
-		logger: logger,
+		config:     config,
+		logger:     logger,
 		client:     client,
 		httpClient: httpClient,
 	}
