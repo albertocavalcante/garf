@@ -24,6 +24,7 @@ go_test(
     size = "small",
     srcs = [
         "mirror_checksum_test.go",
+        "mirror_destination_test.go",
         "mirror_impl_test.go",
         "mirror_process_test.go",
         "mirror_test.go",

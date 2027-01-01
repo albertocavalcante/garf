@@ -50,7 +50,10 @@ go_library(
 go_test(
     name = "garf_test",
     size = "small",
-    srcs = ["garf_test.go"],
+    srcs = [
+        "client_routing_test.go",
+        "garf_test.go",
+    ],
     deps = [
         ":garf_lib",
         "@com_github_sirupsen_logrus//:logrus",

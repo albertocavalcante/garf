@@ -148,13 +148,11 @@ func (m *DefaultMirror) validateArtifact(artifact *core.Artifact) error {
 	return nil
 }
 
-func (m *DefaultMirror) getSourceAndDestinations() (core.Source, []core.Destination) {
+func (m *DefaultMirror) getSourceAndDestinations(opts *core.MirrorOptions) (core.Source, []core.Destination, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
 	var source core.Source
-
-	destinations := make([]core.Destination, 0, len(m.destinations))
 
 	for _, s := range m.sources {
 		source = s
@@ -162,11 +160,21 @@ func (m *DefaultMirror) getSourceAndDestinations() (core.Source, []core.Destinat
 		break
 	}
 
+	if opts != nil && opts.Destination != "" {
+		dest, exists := m.destinations[opts.Destination]
+		if !exists {
+			return nil, nil, fmt.Errorf("destination %s not found", opts.Destination)
+		}
+
+		return source, []core.Destination{dest}, nil
+	}
+
+	destinations := make([]core.Destination, 0, len(m.destinations))
 	for _, d := range m.destinations {
 		destinations = append(destinations, d)
 	}
 
-	return source, destinations
+	return source, destinations, nil
 }
 
 func (m *DefaultMirror) downloadAndUploadArtifact(
@@ -176,7 +184,11 @@ func (m *DefaultMirror) downloadAndUploadArtifact(
 	result *MirrorResult,
 ) error {
 	logger := m.createArtifactLogger(artifact)
-	source, destinations := m.getSourceAndDestinations()
+
+	source, destinations, err := m.getSourceAndDestinations(opts)
+	if err != nil {
+		return err
+	}
 
 	logger.WithFields(logrus.Fields{
 		"num_destinations": len(destinations),
