@@ -159,8 +159,10 @@ func (d *JFrogDestination) buildFullURL(structuredPath string, metadata map[stri
 	targetURL.Path = combinedPath
 
 	if len(metadata) > 0 {
-		matrixParams := d.buildMatrixParams(metadata)
-		targetURL.Path = combinedPath + matrixParams
+		path, rawPath := d.buildMatrixParams(metadata)
+		// RawPath carries the escapes, so that String does not escape them again.
+		targetURL.Path = combinedPath + path
+		targetURL.RawPath = (&url.URL{Path: combinedPath}).EscapedPath() + rawPath
 		d.logger.WithFields(logrus.Fields{
 			"metadata":    metadata,
 			"matrix_path": targetURL.Path,
@@ -177,12 +179,9 @@ func (d *JFrogDestination) buildFullURL(structuredPath string, metadata map[stri
 	return &targetURL, nil
 }
 
-// buildMatrixParams converts metadata to JFrog matrix parameters.
-func (d *JFrogDestination) buildMatrixParams(metadata map[string]string) string {
-	if len(metadata) == 0 {
-		return ""
-	}
-
+// buildMatrixParams converts metadata to JFrog matrix parameters, returned both
+// unescaped, for url.URL.Path, and escaped, for url.URL.RawPath.
+func (d *JFrogDestination) buildMatrixParams(metadata map[string]string) (string, string) {
 	// Sort keys for consistent ordering
 	keys := make([]string, 0, len(metadata))
 	for k := range metadata {
@@ -191,13 +190,21 @@ func (d *JFrogDestination) buildMatrixParams(metadata map[string]string) string 
 
 	sort.Strings(keys)
 
-	// Build parameters
-	params := make([]string, 0, len(metadata))
+	var path, rawPath strings.Builder
+
 	for _, k := range keys {
-		params = append(params, fmt.Sprintf("%s=%s", k, url.QueryEscape(metadata[k])))
+		path.WriteString(";" + k + "=" + metadata[k])
+		rawPath.WriteString(";" + escapeMatrixPart(k) + "=" + escapeMatrixPart(metadata[k]))
 	}
 
-	return ";" + strings.Join(params, ";")
+	return path.String(), rawPath.String()
+}
+
+// escapeMatrixPart escapes a matrix parameter key or value. url.PathEscape leaves
+// "=" and "+" as they are: the first separates a key from its value, and a server
+// may read the second as a space.
+func escapeMatrixPart(s string) string {
+	return strings.NewReplacer("=", "%3D", "+", "%2B").Replace(url.PathEscape(s))
 }
 
 // Put uploads an artifact to JFrog Artifactory.
