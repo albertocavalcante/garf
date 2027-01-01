@@ -204,13 +204,15 @@ func (m *DefaultMirror) downloadAndUploadArtifact(
 		"has_source":       source != nil,
 	}).Debug("Retrieved source and destinations")
 
-	// Handle dry-run modes
-	if opts != nil && opts.DryRun {
+	dryRun := opts != nil && opts.DryRun
+
+	// The "upload" mode does everything short of uploading; any other mode stops here.
+	if dryRun && opts.DryRunMode != "upload" {
 		return m.handleDryRunMode(opts, destinations, artifact, result, logger)
 	}
 
 	// For non-dry-run modes, we need destinations
-	if len(destinations) == 0 {
+	if !dryRun && len(destinations) == 0 {
 		return fmt.Errorf("no destination available")
 	}
 
@@ -220,6 +222,17 @@ func (m *DefaultMirror) downloadAndUploadArtifact(
 		return err
 	}
 	defer finalContent.Close()
+
+	if dryRun {
+		// The checksum is only verified once the content has been read to the end.
+		if _, err := io.Copy(io.Discard, finalContent); err != nil {
+			return fmt.Errorf("failed to read artifact: %w", err)
+		}
+
+		result.Artifact = finalArtifact
+
+		return m.handleDryRunMode(opts, destinations, finalArtifact, result, logger)
+	}
 
 	// Upload to all destinations
 	return m.uploadToDestinations(ctx, finalContent, finalArtifact, destinations, opts, result, logger)
@@ -241,7 +254,7 @@ func (m *DefaultMirror) handleDryRunMode(
 	result *MirrorResult,
 	logger *logrus.Entry,
 ) error {
-	logger.Infof("Dry run mode '%s' - skipping operations", opts.DryRunMode)
+	logger.Infof("Dry run mode '%s' - not uploading", opts.DryRunMode)
 
 	if len(destinations) > 0 {
 		destinationPaths := m.buildDestinationPaths(destinations, artifact, opts, logger)
