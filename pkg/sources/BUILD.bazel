@@ -18,7 +18,10 @@ go_library(
 go_test(
     name = "sources_test",
     size = "small",
-    srcs = ["github_test.go"],
+    srcs = [
+        "common_test.go",
+        "github_test.go",
+    ],
     deps = [
         ":sources",
         "//pkg/core",
