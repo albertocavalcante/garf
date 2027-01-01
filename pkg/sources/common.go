@@ -102,10 +102,15 @@ func (s *HTTPSource) DownloadToTempFile(resp *http.Response) (io.ReadCloser, err
 
 // DoRequest performs an HTTP request and returns the response.
 func (s *HTTPSource) DoRequest(req *http.Request) (*http.Response, error) {
+	headers := req.Header.Clone()
+	if headers.Get("Authorization") != "" {
+		headers.Set("Authorization", "[REDACTED]")
+	}
+
 	s.logger.WithFields(logrus.Fields{
 		"method":  req.Method,
-		"url":     req.URL.String(),
-		"headers": req.Header,
+		"url":     req.URL.Redacted(),
+		"headers": headers,
 	}).Debug("Sending HTTP request")
 
 	resp, err := s.client.Do(req)

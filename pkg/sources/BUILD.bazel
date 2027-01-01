@@ -21,6 +21,7 @@ go_test(
     srcs = [
         "common_test.go",
         "github_test.go",
+        "logging_test.go",
         "redirect_test.go",
     ],
     deps = [
