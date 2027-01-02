@@ -1,9 +1,15 @@
 package garf_test
 
 import (
+	"archive/zip"
+	"bytes"
 	"context"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -257,16 +263,73 @@ func TestValidateConfig(t *testing.T) {
 	}
 }
 
+// TestClientMirrorUnzip exercises the complete download and upload without a dry run.
+func TestClientMirrorUnzip(t *testing.T) {
+	const sourcePath = "/owner/repo/releases/download/v1/tool.zip"
+	const destination = "/repo/github.com/owner/repo/v1/tool"
+	const payload = "extracted content"
+
+	var archive bytes.Buffer
+	zw := zip.NewWriter(&archive)
+	entry, err := zw.Create("tool")
+	require.NoError(t, err)
+	_, err = io.WriteString(entry, payload)
+	require.NoError(t, err)
+	require.NoError(t, zw.Close())
+
+	var uploads atomic.Int32
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+sourcePath, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(archive.Bytes())
+	})
+	mux.HandleFunc("PUT /artifactory"+destination, func(w http.ResponseWriter, r *http.Request) {
+		data, err := io.ReadAll(r.Body)
+		if err != nil || string(data) != payload {
+			t.Errorf("unexpected upload: %q, err: %v", data, err)
+			w.WriteHeader(http.StatusBadRequest)
+
+			return
+		}
+
+		uploads.Add(1)
+		w.WriteHeader(http.StatusCreated)
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	client, err := garf.NewClient(garf.Config{
+		RegistryURL:      server.URL + "/artifactory",
+		RegistryUser:     "testuser",
+		RegistryPassword: "testpass",
+	})
+	require.NoError(t, err)
+
+	result, err := client.Mirror(t.Context(), garf.MirrorRequest{
+		Source:      server.URL + sourcePath,
+		Destination: "repo",
+		Unzip:       true,
+	})
+	require.NoError(t, err)
+	require.Equal(t, int32(1), uploads.Load())
+	require.NoError(t, result.Error)
+	require.Equal(t, server.URL+"/artifactory"+destination, result.DestinationPath)
+}
+
 // TestMirrorRequest_Validation tests the MirrorRequest struct validation.
 func TestMirrorRequest_Validation(t *testing.T) {
 	client := createTestClient(t)
 
-	// Test that a context timeout is properly handled
-	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Millisecond)
+	// Keep the download pending so a DNS or network error cannot beat the deadline.
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	defer server.Close()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
 	defer cancel()
 
 	request := garf.MirrorRequest{
-		Source:      "https://github.com/owner/repo/releases/download/v1.0.0/artifact.zip",
+		Source:      server.URL + "/owner/repo/releases/download/v1.0.0/artifact.zip",
 		Destination: "my-repo",
 	}
 
